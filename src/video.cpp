@@ -2344,7 +2344,19 @@ namespace video {
 
             bool user_switched = false;
             if (switch_display_event->peek()) {
-              display_p = std::clamp(*switch_display_event->pop(), 0, (int) display_names.size() - 1);
+              int req = *switch_display_event->pop();
+              int n = (int) display_names.size();
+              if (n > 0) {
+                if (req == -1) {
+                  display_p = (display_p - 1 + n) % n;
+                }
+                else if (req == -2) {
+                  display_p = (display_p + 1) % n;
+                }
+                else {
+                  display_p = std::clamp(req, 0, n - 1);
+                }
+              }
               user_switched = true;
             }
 
@@ -4287,7 +4299,19 @@ namespace video {
       // Process any pending display switch with the new list of displays
       bool user_switched = false;
       if (switch_display_event->peek()) {
-        display_p = std::clamp(*switch_display_event->pop(), 0, (int) display_names.size() - 1);
+        int req = *switch_display_event->pop();
+        int n = (int) display_names.size();
+        if (n > 0) {
+          if (req == -1) {
+            display_p = (display_p - 1 + n) % n;
+          }
+          else if (req == -2) {
+            display_p = (display_p + 1) % n;
+          }
+          else {
+            display_p = std::clamp(req, 0, n - 1);
+          }
+        }
         user_switched = true;
       }
 

@@ -1,0 +1,130 @@
+name: Build Custom Sunshine EXE
+
+on:
+  push:
+    branches:
+      - 'custom/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build_custom_exe:
+    name: Build Custom Sunshine.exe (Ctrl+Alt+Arrows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Keep LF line endings
+        shell: bash
+        run: git config --global core.autocrlf false
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Submodules (Windows only)
+        shell: bash
+        run: scripts/ci/init-submodules.sh windows
+
+      - name: Windows Toolchain (MSYS2 UCRT64 Clang)
+        uses: ./.github/actions/windows-toolchain
+        with:
+          toolchain: clang
+          save-cache: 'true'
+
+      - name: Restore ccache
+        uses: actions/cache/restore@v6
+        with:
+          path: .ccache
+          key: custom-ccache-clang-${{ github.sha }}
+          restore-keys: |
+            custom-ccache-clang-
+
+      - name: Configure CMake (sunshine.exe only)
+        shell: msys2 {0}
+        env:
+          BUILD_VERSION: '2026.1202.61647.ctrl-alt-arrows'
+          SUNSHINE_BUILD_COMMIT: ${{ github.sha }}
+          SUNSHINE_BUILD_BRANCH: custom/ctrl-alt-arrows
+          SUNSHINE_BUILD_DIRTY: '0'
+          SUNSHINE_BUILD_CHANNEL: custom
+          SUNSHINE_BUILD_BUILDER: ci
+          SUNSHINE_BUILD_CI_RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          CCACHE_DIR: ${{ github.workspace }}\.ccache
+          CCACHE_MAXSIZE: 2G
+          CCACHE_COMPILERCHECK: content
+          CCACHE_SLOPPINESS: pch_defines,time_macros
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          export PATH="$PATH:/c/Program Files/dotnet"
+          export SOURCE_DATE_EPOCH="$(git log -1 --pretty=%ct)"
+          cmake \
+            -B build \
+            -G Ninja \
+            -S . \
+            -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld \
+            -DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld \
+            -DSUNSHINE_PRECOMPILED_HEADERS=ON \
+            -DFETCH_GUI=OFF \
+            -DBUILD_DOCS=OFF \
+            -DSUNSHINE_RTX_HDR=OFF \
+            -DBUILD_TESTS=OFF \
+            -DBUILD_TRAY_TESTS=OFF \
+            -DBUILD_WEB_UI=OFF \
+            -DDRIVER_DEPS_REQUIRED=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DSUNSHINE_ASSETS_DIR=assets \
+            -DSUNSHINE_PUBLISHER_NAME="zhangyouwen-max" \
+            -DSUNSHINE_PUBLISHER_WEBSITE="https://github.com/zhangyouwen-max/foundation-sunshine" \
+            -DSUNSHINE_PUBLISHER_ISSUE_URL="https://github.com/AlkaidLab/foundation-sunshine/issues"
+
+      - name: Build sunshine target
+        shell: msys2 {0}
+        env:
+          CCACHE_DIR: ${{ github.workspace }}\.ccache
+          CCACHE_MAXSIZE: 2G
+          CCACHE_COMPILERCHECK: content
+          CCACHE_SLOPPINESS: pch_defines,time_macros
+          CCACHE_DEPEND: '1'
+        run: |
+          set -euo pipefail
+          ninja -C build sunshine
+          ccache --show-stats
+
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: .ccache
+          key: custom-ccache-clang-${{ github.sha }}
+
+      - name: Strip & verify standalone PE release checks
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          ls -lh build/sunshine.exe
+          llvm-strip --strip-debug build/sunshine.exe || strip --strip-debug build/sunshine.exe
+          ls -lh build/sunshine.exe
+          python scripts/ci/check-windows-release.py build/sunshine.exe
+          sha256sum build/sunshine.exe
+
+      - name: Smoke test without MSYS2 on PATH
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\Wbem"
+          & "$env:GITHUB_WORKSPACE\build\sunshine.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw "sunshine.exe --version failed with exit code $LASTEXITCODE" }
+
+      - name: Upload Sunshine.exe artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: sunshine-custom-exe
+          path: build/sunshine.exe
+          retention-days: 14

@@ -1163,6 +1163,26 @@ namespace input {
           return;
         }
 
+        // Custom hotkey: Ctrl+Alt+Left/Right cycles active capture display (without Shift/Meta)
+        {
+          const bool ctrl_held = (input->shortcutFlags & input_t::CTRL) || (modifiers & MODIFIER_CTRL);
+          const bool alt_held = (input->shortcutFlags & input_t::ALT) || (modifiers & MODIFIER_ALT);
+          const bool shift_held = (input->shortcutFlags & input_t::SHIFT) || (modifiers & MODIFIER_SHIFT);
+          const bool meta_held = (modifiers & MODIFIER_META) != 0;
+          if (ctrl_held && alt_held && !shift_held && !meta_held) {
+            if (keyCode == 0x25 /* VK_LEFT */) {
+              BOOST_LOG(info) << "Custom shortcut: Ctrl+Alt+Left -> switch to previous display";
+              mail::man->event<int>(mail::switch_display)->raise(-1);
+              return;
+            }
+            if (keyCode == 0x27 /* VK_RIGHT */) {
+              BOOST_LOG(info) << "Custom shortcut: Ctrl+Alt+Right -> switch to next display";
+              mail::man->event<int>(mail::switch_display)->raise(-2);
+              return;
+            }
+          }
+        }
+
         if (key_press_repeat_id) {
           task_pool.cancel(key_press_repeat_id);
         }
