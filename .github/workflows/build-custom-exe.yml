@@ -50,7 +50,7 @@ jobs:
           SUNSHINE_BUILD_COMMIT: ${{ github.sha }}
           SUNSHINE_BUILD_BRANCH: custom/ctrl-alt-arrows
           SUNSHINE_BUILD_DIRTY: '0'
-          SUNSHINE_BUILD_CHANNEL: custom
+          SUNSHINE_BUILD_CHANNEL: local
           SUNSHINE_BUILD_BUILDER: ci
           SUNSHINE_BUILD_CI_RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           CCACHE_DIR: ${{ github.workspace }}\.ccache
