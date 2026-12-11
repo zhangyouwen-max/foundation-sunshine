@@ -262,6 +262,15 @@ namespace nvhttp {
     }
     launch_session->use_vdd = util::from_view(get_arg(args, "useVdd", "0"));
     launch_session->custom_screen_mode = util::from_view(get_arg(args, "customScreenMode", "-1"));
+    if (proc::proc.get_app_use_vdd(launch_session->appid)) {
+      launch_session->use_vdd = true;
+      BOOST_LOG(info) << "Per-app override: forcing virtual display (use-vdd=true) for app_id="sv << launch_session->appid;
+    }
+    if (const int app_screen_mode = proc::proc.get_app_custom_screen_mode(launch_session->appid);
+        app_screen_mode >= 0 && launch_session->custom_screen_mode <= 0) {
+      launch_session->custom_screen_mode = app_screen_mode;
+      BOOST_LOG(info) << "Per-app override: custom_screen_mode="sv << app_screen_mode << " for app_id="sv << launch_session->appid;
+    }
     // Client-declared touch-keyboard intent (Sunshine protocol extension).
     // -1 undeclared: fall back to the per-client server profile; 0 and 1
     // request that the GUI suppress or enable auto-invoke for the session.

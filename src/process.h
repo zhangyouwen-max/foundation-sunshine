@@ -79,6 +79,8 @@ namespace proc {
     bool wait_all;
     int mouse_mode;  ///< 0=auto (use global config), 1=force virtual mouse, 2=force SendInput
     int gamepad_mode;  ///< 0=inherit global, 1=auto, 2=Xbox 360, 3=DualShock 4, 4=DualSense
+    bool use_vdd = false;  ///< per-app override: force virtual display (VDD)
+    int custom_screen_mode = -1;  ///< per-app override: -1=inherit, 0..4=device_prep_e (4=ensure_secondary)
     std::chrono::seconds exit_timeout;
     std::optional<rtsp_stream::synthetic_hdr_config_t> rtx_hdr;
     std::optional<rtsp_stream::dlssnr_config_t> dlssnr;
@@ -127,6 +129,10 @@ namespace proc {
     get_app_rtx_hdr_config(int app_id) const;
     std::optional<rtsp_stream::dlssnr_config_t>
     get_app_dlssnr_config(int app_id) const;
+    bool
+    get_app_use_vdd(int app_id) const;
+    int
+    get_app_custom_screen_mode(int app_id) const;
     const boost::process::v1::environment &
     get_env() const;
     boost::process::v1::environment &

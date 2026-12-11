@@ -189,10 +189,10 @@ namespace display_device {
     current_vdd_prep.reset();
     current_use_vdd.reset();
     pending_vdd_.reset();
-    // 恢复原始的 output_name，避免下一个会话使用已销毁的 VDD 设备 ID
-    if (!original_output_name.empty()) {
-      config::video.output_name = original_output_name;
-      original_output_name.clear();
+    // 恢复原始的 output_name，避免下一个会话使用已销毁的 VDD 设备 ID（兼容原本为空字符串的默认主屏配置）
+    if (original_output_name.has_value()) {
+      config::video.output_name = *original_output_name;
+      original_output_name.reset();
       BOOST_LOG(debug) << "已恢复原始 output_name: " << config::video.output_name;
     }
   }
@@ -899,9 +899,9 @@ namespace display_device {
       settings.replace_vdd_id(rebuild_old_vdd_id, device_zako);
     }
 
-    if (original_output_name.empty()) {
+    if (!original_output_name.has_value()) {
       original_output_name = config::video.output_name;
-      BOOST_LOG(debug) << "保存原始 output_name: " << original_output_name;
+      BOOST_LOG(debug) << "保存原始 output_name: " << *original_output_name;
     }
 
     // Update configuration and state

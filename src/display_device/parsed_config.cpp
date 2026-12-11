@@ -589,6 +589,22 @@ namespace display_device {
     // device_prep 保留原始统一值（用于 apply_config 中的 display_may_change 等判断）
     parsed_config.use_vdd = true;
     parsed_config.vdd_prep = parsed_config_t::to_vdd_prep(parsed_config.device_prep);
+    // 物理显示器保持全局 no_operation 防降频，但新建的虚拟扩展屏自动匹配客户端请求的分辨率与帧率
+    if (!resume_mode_invalid) {
+      if (!parsed_config.resolution && session.width > 0 && session.height > 0 &&
+          session.width <= 16384 && session.height <= 16384) {
+        parsed_config.resolution = resolution_t {
+          static_cast<unsigned int>(session.width),
+          static_cast<unsigned int>(session.height)
+        };
+      }
+      if (!parsed_config.refresh_rate && session.fps > 0) {
+        parsed_config.refresh_rate = refresh_rate_t {
+          static_cast<unsigned int>(session.fps),
+          1
+        };
+      }
+    }
     BOOST_LOG(debug) << "VDD模式：统一值 " << static_cast<int>(parsed_config.device_prep)
                      << " 映射为 vdd_prep=" << static_cast<int>(parsed_config.vdd_prep);
 

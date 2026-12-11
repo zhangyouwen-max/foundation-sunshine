@@ -646,6 +646,30 @@ namespace proc {
     return iter == _apps.end() ? std::nullopt : iter->dlssnr;
   }
 
+  bool
+  proc_t::get_app_use_vdd(int app_id) const {
+    if (_app_id == app_id && _app_id > 0) {
+      return _app.use_vdd;
+    }
+    const auto app_id_string = std::to_string(app_id);
+    const auto iter = std::find_if(_apps.begin(), _apps.end(), [&app_id_string](const auto &app) {
+      return app.id == app_id_string;
+    });
+    return iter != _apps.end() && iter->use_vdd;
+  }
+
+  int
+  proc_t::get_app_custom_screen_mode(int app_id) const {
+    if (_app_id == app_id && _app_id > 0) {
+      return _app.custom_screen_mode;
+    }
+    const auto app_id_string = std::to_string(app_id);
+    const auto iter = std::find_if(_apps.begin(), _apps.end(), [&app_id_string](const auto &app) {
+      return app.id == app_id_string;
+    });
+    return iter == _apps.end() ? -1 : iter->custom_screen_mode;
+  }
+
   void
   proc_t::run_menu_cmd(std::string cmd_id) {
     auto iter = std::find_if(_app.menu_cmds.begin(), _app.menu_cmds.end(), [&cmd_id](const auto menu_cmd) {
@@ -1086,6 +1110,8 @@ namespace proc {
         auto exit_timeout = app_node.get_optional<int>("exit-timeout"s);
         auto mouse_mode = app_node.get_optional<int>("mouse-mode"s);
         auto gamepad = app_node.get_optional<std::string>("gamepad"s);
+        auto use_vdd = app_node.get_optional<bool>("use-vdd"s);
+        auto custom_screen_mode_str = app_node.get_optional<std::string>("custom-screen-mode"s);
         auto rtx_hdr_node = app_node.get_child_optional("rtx-hdr"s);
 
         std::vector<proc::cmd_t> prep_cmds;
@@ -1177,6 +1203,19 @@ namespace proc {
         ctx.auto_detach = auto_detach.value_or(true);
         ctx.wait_all = wait_all.value_or(true);
         ctx.mouse_mode = mouse_mode.value_or(0);
+        ctx.use_vdd = use_vdd.value_or(false);
+        ctx.custom_screen_mode = -1;
+        if (custom_screen_mode_str && !custom_screen_mode_str->empty()) {
+          const auto &sm = *custom_screen_mode_str;
+          if (sm == "no_operation"sv || sm == "0"sv) ctx.custom_screen_mode = 0;
+          else if (sm == "ensure_active"sv || sm == "1"sv) ctx.custom_screen_mode = 1;
+          else if (sm == "ensure_primary"sv || sm == "2"sv) ctx.custom_screen_mode = 2;
+          else if (sm == "ensure_only_display"sv || sm == "3"sv) ctx.custom_screen_mode = 3;
+          else if (sm == "ensure_secondary"sv || sm == "4"sv) ctx.custom_screen_mode = 4;
+          else {
+            BOOST_LOG(warning) << "Ignoring invalid per-app custom-screen-mode ["sv << sm << "] for app ["sv << name << ']';
+          }
+        }
         if (!gamepad || gamepad->empty()) {
           ctx.gamepad_mode = 0;
         }
