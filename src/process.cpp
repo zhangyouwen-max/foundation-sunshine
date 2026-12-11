@@ -658,6 +658,18 @@ namespace proc {
     return iter != _apps.end() && iter->use_vdd;
   }
 
+  bool
+  proc_t::get_app_disable_audio(int app_id) const {
+    if (_app_id == app_id && _app_id > 0) {
+      return _app.disable_audio;
+    }
+    const auto app_id_string = std::to_string(app_id);
+    const auto iter = std::find_if(_apps.begin(), _apps.end(), [&app_id_string](const auto &app) {
+      return app.id == app_id_string;
+    });
+    return iter != _apps.end() && iter->disable_audio;
+  }
+
   int
   proc_t::get_app_custom_screen_mode(int app_id) const {
     if (_app_id == app_id && _app_id > 0) {
@@ -1111,6 +1123,7 @@ namespace proc {
         auto mouse_mode = app_node.get_optional<int>("mouse-mode"s);
         auto gamepad = app_node.get_optional<std::string>("gamepad"s);
         auto use_vdd = app_node.get_optional<bool>("use-vdd"s);
+        auto disable_audio = app_node.get_optional<bool>("disable-audio"s);
         auto custom_screen_mode_str = app_node.get_optional<std::string>("custom-screen-mode"s);
         auto rtx_hdr_node = app_node.get_child_optional("rtx-hdr"s);
 
@@ -1204,6 +1217,7 @@ namespace proc {
         ctx.wait_all = wait_all.value_or(true);
         ctx.mouse_mode = mouse_mode.value_or(0);
         ctx.use_vdd = use_vdd.value_or(false);
+        ctx.disable_audio = disable_audio.value_or(false);
         ctx.custom_screen_mode = -1;
         if (custom_screen_mode_str && !custom_screen_mode_str->empty()) {
           const auto &sm = *custom_screen_mode_str;

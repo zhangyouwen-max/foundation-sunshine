@@ -69,6 +69,7 @@ namespace audio {
       HOST_AUDIO,  ///< Host audio
       CUSTOM_SURROUND_PARAMS,  ///< Custom surround parameters
       CONTINUOUS_AUDIO,  ///< Continuous audio
+      DISABLE_AUDIO,  ///< Per-app override: keep host audio untouched and skip client audio stream
       MAX_FLAGS  ///< Maximum number of flags
     };
 

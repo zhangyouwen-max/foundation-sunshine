@@ -483,8 +483,10 @@ namespace audio {
   void
   capture(safe::mail_t mail, config_t config, std::uint64_t channel_data) {
     auto shutdown_event = mail->event<bool>(mail::shutdown);
-    if (!config::audio.stream) {
-      BOOST_LOG(info) << "Audio streaming is disabled in configuration";
+    if (!config::audio.stream || config.flags[config_t::DISABLE_AUDIO]) {
+      BOOST_LOG(info) << (config.flags[config_t::DISABLE_AUDIO]
+                            ? "Audio streaming is disabled for this app (keeping host local audio untouched)"
+                            : "Audio streaming is disabled in configuration");
       shutdown_event->view();
       return;
     }

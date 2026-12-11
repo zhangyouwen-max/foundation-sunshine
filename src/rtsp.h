@@ -90,6 +90,7 @@ namespace rtsp_stream {
     bool enable_sops;
     bool enable_mic { false };
     bool use_vdd;
+    bool disable_audio { false };
     int custom_screen_mode;
 
     // Client-declared intent to use the on-screen touch keyboard during the

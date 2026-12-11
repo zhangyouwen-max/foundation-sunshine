@@ -1769,6 +1769,7 @@ namespace rtsp_stream {
     std::int64_t configuredBitrateKbps;
     int client_fec = video_fec::host_preference;
     config.audio.flags[audio::config_t::HOST_AUDIO] = session.host_audio || config::audio.host_audio;
+    config.audio.flags[audio::config_t::DISABLE_AUDIO] = session.disable_audio;
     // Set inside the SDP parse below; consumed by the dynamic HDR selection.
     bool post_process_hdr_active = false;
     // Signal-preserving neural filter; declared unconditionally so the policy resolve
