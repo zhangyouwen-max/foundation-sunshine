@@ -173,6 +173,7 @@ namespace config {
     int wan_encryption_mode;
     bool fec_auto = false;
     int fec_auto_max_percentage = 50;
+    int stop_on_last_video_session_delay = 0;  ///< Grace period in seconds before stop_on_last_video_session fires (0 = immediate)
   };
 
   // Sleep mode options for PC sleep command

@@ -1641,6 +1641,7 @@ namespace config {
     }
     bool_f(vars, "stop_on_last_video_session", stream.stop_on_last_video_session);
     bool_f(vars, "stop_and_terminate_on_last_video_session", stream.stop_and_terminate_on_last_video_session);
+    int_between_f(vars, "stop_on_last_video_session_delay", stream.stop_on_last_video_session_delay, { 0, 86400 });
     bool_f(vars, "launch_splash", stream.launch_splash);
 
     int_between_f(vars, "lan_encryption_mode", stream.lan_encryption_mode, { 0, 2 });

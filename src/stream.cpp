@@ -201,6 +201,19 @@ namespace stream {
       cancel_stop_and_terminate = 2,
     };
     boost::atomic<int> global_cancel_state { cancel_idle };
+    boost::mutex delayed_cancel_mutex;
+    task_pool_util::TaskPool::task_id_t delayed_cancel_task = nullptr;
+    std::uint64_t delayed_cancel_generation = 0;
+
+    void
+    cancel_pending_delayed_global_cancel() {
+      boost::lock_guard<boost::mutex> lock { delayed_cancel_mutex };
+      ++delayed_cancel_generation;
+      if (delayed_cancel_task) {
+        task_pool.cancel(delayed_cancel_task);
+        delayed_cancel_task = nullptr;
+      }
+    }
 
     std::uint32_t
     read_dynamic_param_u32(std::string_view payload, std::size_t offset) {
@@ -843,6 +856,7 @@ namespace stream {
               state + 1,
               boost::memory_order_acq_rel,
               boost::memory_order_acquire)) {
+          cancel_pending_delayed_global_cancel();
           return count == 0;
         }
       }
@@ -4810,6 +4824,7 @@ namespace stream {
 
     void
     request_global_cancel(std::string_view source, bool require_no_video_session, bool terminate_app) {
+      cancel_pending_delayed_global_cancel();
       const int desired = terminate_app ? cancel_stop_and_terminate : cancel_stop;
       int expected = cancel_idle;
       if (global_cancel_state.compare_exchange_strong(expected, desired, boost::memory_order_acq_rel, boost::memory_order_acquire)) {
@@ -5068,8 +5083,38 @@ namespace stream {
           if (config::stream.stop_on_last_video_session &&
               stop_reason != stop_reason_e::client_cancel &&
               stop_reason != stop_reason_e::host_terminate) {
-            request_global_cancel("Automatic cancel after the last video session ended"sv, true,
-              config::stream.stop_and_terminate_on_last_video_session);
+            const int delay_sec = std::max(0, config::stream.stop_on_last_video_session_delay);
+            if (delay_sec <= 0) {
+              request_global_cancel("Automatic cancel after the last video session ended"sv, true,
+                config::stream.stop_and_terminate_on_last_video_session);
+            }
+            else {
+              boost::lock_guard<boost::mutex> lock { delayed_cancel_mutex };
+              if (delayed_cancel_task) {
+                task_pool.cancel(delayed_cancel_task);
+                delayed_cancel_task = nullptr;
+              }
+              const auto gen = ++delayed_cancel_generation;
+              BOOST_LOG(info) << "Last video session ended; scheduling automatic cancel in "sv
+                              << delay_sec << "s (cancelled if a client reconnects)"sv;
+              delayed_cancel_task = task_pool.pushDelayed([gen]() {
+                                      {
+                                        boost::lock_guard<boost::mutex> inner_lock { delayed_cancel_mutex };
+                                        if (gen != delayed_cancel_generation) {
+                                          return;
+                                        }
+                                        delayed_cancel_task = nullptr;
+                                      }
+                                      if (video_session_count() > 0 || rtsp_stream::pending_session_count() > 0) {
+                                        BOOST_LOG(info) << "Skipped delayed automatic cancel: a new streaming session is active or pending"sv;
+                                        return;
+                                      }
+                                      request_global_cancel("Automatic delayed cancel after grace period"sv, true,
+                                        config::stream.stop_and_terminate_on_last_video_session);
+                                    },
+                                      std::chrono::seconds(delay_sec))
+                                      .task_id;
+            }
           }
         }
       }
